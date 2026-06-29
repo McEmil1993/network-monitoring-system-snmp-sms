@@ -1,0 +1,17 @@
+services:
+  snmp_device_1:
+    build:
+      context: .
+    container_name: snmp_device_1
+    hostname: snmp_device_1
+    volumes:
+      - ./snmpd-1.conf:/etc/snmp/snmpd.conf:ro
+    ports:
+      - "1611:161/udp"
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+networks:
+  snmp_network:
+    external: true

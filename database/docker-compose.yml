@@ -1,0 +1,39 @@
+services:
+  mysql:
+    build:
+      context: .
+    container_name: network-monitoring-mysql
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-network_monitoring}
+      MYSQL_USER: ${MYSQL_USER:-snmp_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-snmp_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-admin@123!}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5.2-apache
+    container_name: network-monitoring-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 0
+    ports:
+      - "8081:80"
+    depends_on:
+      - mysql
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  snmp_network:
+    external: true

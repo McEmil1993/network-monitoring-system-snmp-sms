@@ -1,0 +1,317 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Development of a Network Monitoring System Using SNMP with SMS Alert Notification</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><p>Here is a <strong>clean, direct-to-the-point, copy-paste ready version in English</strong>:</p>
+<hr>
+<h2 id="title">Title</h2>
+<p><strong>Development of a Network Monitoring System Using SNMP with SMS Alert Notification</strong></p>
+<hr>
+<h2 id="general-objective">General Objective</h2>
+<p>To design and develop a scalable, real-time network monitoring system that utilizes SNMP-based data collection and automated SMS alert notifications to improve network visibility, fault detection, and response efficiency.</p>
+<hr>
+<h2 id="specific-objectives">Specific Objectives</h2>
+<ol>
+<li>
+<p>To design a centralized monitoring architecture capable of collecting and processing performance data from multiple SNMP-enabled network devices.</p>
+</li>
+<li>
+<p>To implement an automated SNMP polling mechanism that retrieves key metrics such as CPU utilization, memory usage, network traffic, and system uptime.</p>
+</li>
+<li>
+<p>To develop a real-time web-based dashboard that visualizes device status, performance metrics, and alert conditions.</p>
+</li>
+<li>
+<p>To create a threshold-based alerting system that detects anomalies such as device downtime and high resource utilization.</p>
+</li>
+<li>
+<p>To integrate an SMS notification mechanism that sends real-time alerts to administrators during critical events.</p>
+</li>
+<li>
+<p>To design a historical data logging system for storing monitoring data and generating performance reports.</p>
+</li>
+<li>
+<p>To implement role-based access control to ensure secure and controlled access to system features.</p>
+</li>
+<li>
+<p>To evaluate the system based on response time, monitoring accuracy, and reliability of alert notifications.</p>
+</li>
+</ol>
+<hr>
+<h2 id="conceptual-components">Conceptual Components</h2>
+<h3 id="snmp-simple-network-management-protocol">SNMP (Simple Network Management Protocol)</h3>
+<p>A protocol used to collect data from network devices such as routers, switches, and servers. It provides access to performance metrics including CPU, memory, bandwidth, and device status.</p>
+<hr>
+<h3 id="monitoring-engine">Monitoring Engine</h3>
+<p>Responsible for periodically polling SNMP-enabled devices, processing collected data, detecting abnormal conditions, and triggering alerts when necessary.</p>
+<hr>
+<h3 id="alerting-system">Alerting System</h3>
+<p>Implements rule-based logic to identify network issues such as device unavailability, high CPU usage, or interface failure, and generates alerts accordingly.</p>
+<hr>
+<h3 id="sms-notification-layer">SMS Notification Layer</h3>
+<p>Handles the delivery of alert messages to administrators using an SMS gateway. This ensures immediate notification even without internet dependency.</p>
+<hr>
+<h3 id="dashboard-system">Dashboard System</h3>
+<p>Provides a web-based interface that displays real-time network status, performance graphs, alerts, and logs for monitoring and analysis.</p>
+<hr>
+<h2 id="scope-of-the-system">Scope of the System</h2>
+<p>The system will:</p>
+<ul>
+<li>Monitor SNMP-enabled devices such as routers, switches, and servers</li>
+<li>Collect and store performance metrics periodically</li>
+<li>Provide real-time monitoring through a web dashboard</li>
+<li>Generate alerts based on defined thresholds</li>
+<li>Send SMS notifications during critical events</li>
+<li>Produce reports for analysis and documentation</li>
+</ul>
+<hr>
+<h1 id="limitations">Limitations</h1>
+<ul>
+<li>The system supports only SNMP-enabled devices</li>
+<li>Monitoring is limited to predefined OIDs and basic metrics</li>
+<li>SMS delivery depends on GSM network availability</li>
+<li>Advanced predictive analytics is not included</li>
+</ul>
+<hr>
+<h1 id="significance-of-the-study">Significance of the Study</h1>
+<p>The system will:</p>
+<ul>
+<li>Reduce manual monitoring tasks</li>
+<li>Improve response time to network failures</li>
+<li>Provide real-time visibility of network performance</li>
+<li>Offer a cost-effective alerting solution using SMS</li>
+<li>Enhance network management efficiency in small to medium environments</li>
+</ul>
+<hr>
+<h1 id="system-architecture">System Architecture</h1>
+<pre class=" language-text"><code class="prism  language-text">Network Devices (SNMP-enabled)
+        ↓
+SNMP Poller (Python)
+        ↓
+Backend API (Node.js)
+        ↓
+Database (MySQL)
+        ↓
+Web Dashboard
+        ↓
+Alert Engine
+        ↓
+SMS Gateway (Android or API-based)
+</code></pre>
+<hr>
+<h2 id="system-modules-and-functionalities">System Modules and Functionalities</h2>
+<h2 id="dashboard-module">1. Dashboard Module</h2>
+<h3 id="functionalities">Functionalities</h3>
+<ul>
+<li>Display total number of monitored devices</li>
+<li>Show real-time device status (Online/Offline)</li>
+<li>Visualize CPU, memory, and bandwidth usage using charts</li>
+<li>Display recent alerts and notifications</li>
+<li>Provide summary of network health</li>
+</ul>
+<hr>
+<h2 id="device-management-module">2. Device Management Module</h2>
+<h3 id="functionalities-1">Functionalities</h3>
+<ul>
+<li>Add new SNMP-enabled devices (IP address, hostname, type)</li>
+<li>Edit and update device information</li>
+<li>Delete registered devices</li>
+<li>Configure SNMP version (v2c/v3) and credentials</li>
+<li>Test SNMP connectivity before saving</li>
+</ul>
+<hr>
+<h2 id="snmp-monitoring-module">3. SNMP Monitoring Module</h2>
+<h3 id="functionalities-2">Functionalities</h3>
+<ul>
+<li>Poll devices at configurable time intervals</li>
+<li>Retrieve system metrics (CPU, memory, uptime, bandwidth)</li>
+<li>Collect interface statistics (inbound/outbound traffic)</li>
+<li>Store collected data in the database</li>
+<li>Detect device availability status</li>
+</ul>
+<hr>
+<h2 id="alert-management-module">4. Alert Management Module</h2>
+<h3 id="functionalities-3">Functionalities</h3>
+<ul>
+<li>Define threshold values for CPU, memory, and bandwidth</li>
+<li>Detect abnormal conditions based on thresholds</li>
+<li>Generate alerts for device downtime and performance issues</li>
+<li>Mark alerts as active, resolved, or acknowledged</li>
+<li>Maintain alert history logs</li>
+</ul>
+<hr>
+<h2 id="sms-notification-module">5. SMS Notification Module</h2>
+<h3 id="functionalities-4">Functionalities</h3>
+<ul>
+<li>Send SMS alerts when a device becomes unavailable</li>
+<li>Send SMS when thresholds are exceeded</li>
+<li>Send recovery notifications when issues are resolved</li>
+<li>Integrate with SMS gateway (Android SMS server or API)</li>
+<li>Log SMS delivery status and message history</li>
+</ul>
+<hr>
+<h2 id="reports-module">6. Reports Module</h2>
+<h3 id="functionalities-5">Functionalities</h3>
+<ul>
+<li>Generate device performance reports</li>
+<li>Generate alert history reports</li>
+<li>Generate uptime and downtime reports</li>
+<li>Filter reports by date range and device</li>
+<li>Export reports to Excel or PDF format</li>
+</ul>
+<hr>
+<h2 id="user-management-module">7. User Management Module</h2>
+<h3 id="functionalities-6">Functionalities</h3>
+<ul>
+<li>Create and manage user accounts</li>
+<li>Assign roles (Admin, Technician, Viewer)</li>
+<li>Control access to modules using role-based permissions</li>
+<li>Update user information and credentials</li>
+</ul>
+<hr>
+<h2 id="audit-trail-module">8. Audit Trail Module</h2>
+<h3 id="functionalities-7">Functionalities</h3>
+<ul>
+<li>Record user login and logout activities</li>
+<li>Track changes in device configuration</li>
+<li>Log alert acknowledgments and system actions</li>
+<li>Provide searchable activity logs for auditing</li>
+</ul>
+<hr>
+<h2 id="system-configuration-module">9. System Configuration Module</h2>
+<h3 id="functionalities-8">Functionalities</h3>
+<ul>
+<li>Configure SNMP polling interval</li>
+<li>Configure default alert thresholds</li>
+<li>Configure SMS gateway settings (API key, endpoint)</li>
+<li>Manage system preferences and parameters</li>
+</ul>
+<hr>
+<h1 id="technology-stack">Technology Stack</h1>
+<p>The system will utilize a modular and scalable technology stack to support real-time network monitoring, data processing, and SMS alert notification.</p>
+<hr>
+<h2 id="frontend-user-interface">Frontend (User Interface)</h2>
+<ul>
+<li>
+<p><strong>Next.js / React</strong><br>
+Used to build a responsive web-based dashboard for monitoring network status.</p>
+</li>
+<li>
+<p><strong>Tailwind CSS</strong><br>
+Used for designing a clean and modern user interface.</p>
+</li>
+<li>
+<p><strong>Chart.js / Recharts</strong><br>
+Used to visualize network metrics such as CPU, memory, and bandwidth usage.</p>
+</li>
+</ul>
+<hr>
+<h2 id="backend-application-server">Backend (Application Server)</h2>
+<ul>
+<li>
+<p><strong>Node.js</strong><br>
+Serves as the main backend runtime for handling API requests and system logic.</p>
+</li>
+<li>
+<p><strong>Express.js</strong><br>
+Used to develop RESTful APIs for device management, alerts, and data processing.</p>
+</li>
+<li>
+<p><strong>TypeScript (optional)</strong><br>
+Enhances code maintainability and type safety.</p>
+</li>
+</ul>
+<hr>
+<h2 id="snmp-monitoring-engine">SNMP Monitoring Engine</h2>
+<ul>
+<li>
+<p><strong>Python</strong><br>
+Used for implementing the SNMP polling mechanism and data collection.</p>
+</li>
+<li>
+<p>Libraries:</p>
+<ul>
+<li>pysnmp (SNMP communication)</li>
+<li>asyncio (asynchronous polling)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="database">Database</h2>
+<ul>
+<li><strong>MySQL / MariaDB</strong><br>
+Used to store device information, monitoring data, alerts, and logs.</li>
+</ul>
+<hr>
+<h2 id="sms-notification-system">SMS Notification System</h2>
+<ul>
+<li>
+<p><strong>Android SMS Gateway (custom-built)</strong><br>
+Used to send SMS alerts without relying on third-party services.</p>
+</li>
+<li>
+<p>Alternative:</p>
+<ul>
+<li>API-based SMS services (e.g., HTTP SMS providers)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="authentication-and-security">Authentication and Security</h2>
+<ul>
+<li>
+<p><strong>JSON Web Token (JWT)</strong><br>
+Used for secure authentication and session management.</p>
+</li>
+<li>
+<p><strong>Role-Based Access Control (RBAC)</strong><br>
+Used to manage user roles and permissions (Admin, Technician, Viewer).</p>
+</li>
+</ul>
+<hr>
+<h2 id="deployment-and-devops">Deployment and DevOps</h2>
+<ul>
+<li>
+<p><strong>Docker</strong><br>
+Used to containerize backend, frontend, and database services.</p>
+</li>
+<li>
+<p><strong>Docker Compose</strong><br>
+Used to orchestrate multi-container deployment.</p>
+</li>
+<li>
+<p><strong>Nginx</strong><br>
+Used as a reverse proxy and for serving frontend applications.</p>
+</li>
+</ul>
+<hr>
+<h2 id="testing-and-development-tools">Testing and Development Tools</h2>
+<ul>
+<li>Postman (API testing)</li>
+<li>SNMP tools (snmpwalk, snmpget)</li>
+<li>Git (version control)</li>
+</ul>
+<hr>
+<h1 id="summary">Summary</h1>
+<p>The chosen technology stack enables:</p>
+<ul>
+<li>Real-time SNMP-based data collection</li>
+<li>Scalable backend processing</li>
+<li>Interactive dashboard visualization</li>
+<li>Reliable SMS alert notification</li>
+<li>Secure and modular system deployment</li>
+</ul>
+<hr>
+<h1 id="defense-line">Defense Line</h1>
+<p>The system integrates SNMP-based monitoring with real-time SMS alert notification to provide a cost-efficient and responsive solution for network fault detection without relying on expensive third-party services.</p>
+</div>
+</body>
+
+</html>

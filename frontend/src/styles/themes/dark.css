@@ -1,0 +1,11 @@
+:root[data-theme='dark'] {
+  --color-text: #c9d5e2;
+  --color-text-strong: #f6f9fc;
+  --color-muted: #8da0b3;
+  --color-shell: #102033;
+  --color-shell-strong: #16283d;
+  --color-highlight: #19304d;
+  --color-success: #4bc796;
+  --color-warning: #f3ab45;
+  --color-danger: #ff8181;
+}

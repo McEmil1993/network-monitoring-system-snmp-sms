@@ -1,0 +1,17 @@
+services:
+  sms-gateway-mock:
+    build:
+      context: .
+    container_name: sms-gateway-mock
+    environment:
+      PORT: 8090
+    ports:
+      - "8090:8090"
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+networks:
+  snmp_network:
+    external: true
+

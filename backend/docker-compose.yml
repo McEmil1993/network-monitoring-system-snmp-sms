@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: .
+    container_name: network-monitoring-backend
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-network_monitoring}
+      DB_USER: ${MYSQL_USER:-snmp_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-snmp_password}
+      METRIC_CLEANUP_INTERVAL_SECONDS: ${METRIC_CLEANUP_INTERVAL_SECONDS:-300}
+      DEVICE_METRICS_RETENTION_DAYS: ${DEVICE_METRICS_RETENTION_DAYS:-7}
+      SOCKET_BROADCAST_INTERVAL_MS: ${SOCKET_BROADCAST_INTERVAL_MS:-1000}
+      CORS_ORIGIN: http://localhost:5173
+      SMS_PROVIDER: mock
+      SMS_API_URL: http://sms-gateway-mock:8090/api/messages
+      SMS_RECIPIENTS: ${SMS_RECIPIENTS:-+639170000000,+639180000000}
+    ports:
+      - "8080:8080"
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+networks:
+  snmp_network:
+    external: true

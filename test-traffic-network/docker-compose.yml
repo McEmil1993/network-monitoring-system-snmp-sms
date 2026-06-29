@@ -1,0 +1,28 @@
+services:
+  traffic-toolkit:
+    build:
+      context: .
+    container_name: network-monitoring-traffic-toolkit
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/workspace
+    networks:
+      - snmp_network
+    restart: unless-stopped
+
+  snmp-device-sniffer:
+    build:
+      context: .
+    container_name: network-monitoring-snmp-sniffer
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/workspace
+    network_mode: "container:snmp_device_1"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+
+networks:
+  snmp_network:
+    external: true

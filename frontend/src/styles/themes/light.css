@@ -1,0 +1,12 @@
+:root,
+:root[data-theme='light'] {
+  --color-text: #4d5c6c;
+  --color-text-strong: #243340;
+  --color-muted: #728190;
+  --color-shell: #e7edf3;
+  --color-shell-strong: #dbe3ec;
+  --color-highlight: #f2f6fa;
+  --color-success: #138a63;
+  --color-warning: #d17a0f;
+  --color-danger: #bf4a4a;
+}
