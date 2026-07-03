@@ -22,12 +22,24 @@ type UptimeRow = RowDataPacket & {
   uptime_seconds: number | null
 }
 
+type CpuRow = RowDataPacket & {
+  recorded_at: Date
+  cpu_usage_percent: number | null
+}
+
+type MemoryRow = RowDataPacket & {
+  recorded_at: Date
+  memory_usage_percent: number | null
+}
+
 type DeviceStatusRow = RowDataPacket & {
   id: number
   name: string
   profile: string
   last_status: 'online' | 'offline' | 'unknown'
   last_polled_at: Date | null
+  cpu_usage_percent: number | null
+  memory_usage_percent: number | null
   traffic_in_bps: number | null
   traffic_out_bps: number | null
 }
@@ -98,9 +110,47 @@ export async function getDashboardSummary() {
      LIMIT 8`,
   )
 
+  const [cpuRows] = await pool.query<CpuRow[]>(
+    `SELECT recorded_at,
+            ROUND(AVG(cpu_usage_percent), 2) AS cpu_usage_percent
+     FROM (
+       SELECT dm.recorded_at, dm.cpu_usage_percent
+       FROM device_metrics dm
+       INNER JOIN devices d ON d.id = dm.device_id
+       WHERE dm.deleted_at IS NULL
+         AND dm.status = 'online'
+         AND dm.cpu_usage_percent IS NOT NULL
+         AND d.deleted_at IS NULL
+         AND dm.recorded_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)
+       ORDER BY dm.recorded_at DESC, dm.id DESC
+       LIMIT 240
+     ) recent_metrics
+     GROUP BY recorded_at
+     ORDER BY recorded_at ASC`,
+  )
+
+  const [memoryRows] = await pool.query<MemoryRow[]>(
+    `SELECT recorded_at,
+            ROUND(AVG(memory_usage_percent), 2) AS memory_usage_percent
+     FROM (
+       SELECT dm.recorded_at, dm.memory_usage_percent
+       FROM device_metrics dm
+       INNER JOIN devices d ON d.id = dm.device_id
+       WHERE dm.deleted_at IS NULL
+         AND dm.status = 'online'
+         AND dm.memory_usage_percent IS NOT NULL
+         AND d.deleted_at IS NULL
+         AND dm.recorded_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)
+       ORDER BY dm.recorded_at DESC, dm.id DESC
+       LIMIT 240
+     ) recent_metrics
+     GROUP BY recorded_at
+     ORDER BY recorded_at ASC`,
+  )
+
   const [deviceRows] = await pool.query<DeviceStatusRow[]>(
     `SELECT d.id, d.name, d.profile, d.last_status, d.last_polled_at,
-            dm.traffic_in_bps, dm.traffic_out_bps
+            dm.cpu_usage_percent, dm.memory_usage_percent, dm.traffic_in_bps, dm.traffic_out_bps
      FROM devices d
      LEFT JOIN device_metrics dm
        ON dm.id = (
@@ -149,12 +199,22 @@ export async function getDashboardSummary() {
       deviceName: row.device_name,
       uptimeSeconds: Number(row.uptime_seconds ?? 0),
     })),
+    cpuSeries: cpuRows.map((row) => ({
+      timestamp: row.recorded_at.toISOString(),
+      cpuUsagePercent: Number(row.cpu_usage_percent ?? 0),
+    })),
+    memorySeries: memoryRows.map((row) => ({
+      timestamp: row.recorded_at.toISOString(),
+      memoryUsagePercent: Number(row.memory_usage_percent ?? 0),
+    })),
     deviceStatus: deviceRows.map((row) => ({
       id: row.id,
       name: row.name,
       profile: row.profile,
       lastStatus: row.last_status,
       lastPolledAt: row.last_polled_at ? row.last_polled_at.toISOString() : null,
+      cpuUsagePercent: row.cpu_usage_percent !== null ? Number(row.cpu_usage_percent) : null,
+      memoryUsagePercent: row.memory_usage_percent !== null ? Number(row.memory_usage_percent) : null,
       trafficInBps: Number(row.traffic_in_bps ?? 0),
       trafficOutBps: Number(row.traffic_out_bps ?? 0),
     })),

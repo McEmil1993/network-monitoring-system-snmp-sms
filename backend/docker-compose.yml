@@ -15,9 +15,14 @@ services:
       DEVICE_METRICS_RETENTION_DAYS: ${DEVICE_METRICS_RETENTION_DAYS:-7}
       SOCKET_BROADCAST_INTERVAL_MS: ${SOCKET_BROADCAST_INTERVAL_MS:-1000}
       CORS_ORIGIN: http://localhost:5173
-      SMS_PROVIDER: mock
-      SMS_API_URL: http://sms-gateway-mock:8090/api/messages
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-jwt-secret-32-chars}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-only-change-this-internal-token}
+      SMS_PROVIDER: ${SMS_PROVIDER:-mock}
+      SMS_API_URL: ${SMS_API_URL:-http://sms-gateway-mock:8090/api/messages}
       SMS_RECIPIENTS: ${SMS_RECIPIENTS:-+639170000000,+639180000000}
+      SMS_IPROGSMS_API_TOKEN: ${SMS_IPROGSMS_API_TOKEN:-}
+      SMS_IPROGSMS_PROVIDER: ${SMS_IPROGSMS_PROVIDER:-0}
     ports:
       - "8080:8080"
     networks:

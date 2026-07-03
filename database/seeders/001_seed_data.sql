@@ -25,6 +25,8 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO alert_rules (rule_key, name, severity, threshold_value, cooldown_seconds, is_enabled, description)
 VALUES
   ('device_offline', 'Device Offline', 'critical', NULL, 300, 1, 'Triggers when a device does not respond to SNMP polling.'),
+  ('high_cpu', 'High CPU Usage', 'warning', 85, 300, 1, 'Triggers when CPU usage reaches 85 percent.'),
+  ('high_memory', 'High Memory Usage', 'warning', 85, 300, 1, 'Triggers when memory usage reaches 85 percent.'),
   ('high_traffic', 'High Traffic', 'warning', 1000000, 300, 1, 'Triggers when inbound or outbound traffic reaches 1,000,000 bps.')
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
@@ -50,3 +52,21 @@ ON DUPLICATE KEY UPDATE
   vendor = VALUES(vendor),
   preferred_interface = VALUES(preferred_interface),
   is_active = VALUES(is_active);
+
+INSERT INTO system_settings (setting_key, setting_value, value_type, description)
+VALUES
+  ('polling_interval_seconds', '5', 'number', 'SNMP poller interval in seconds.'),
+  ('cpu_threshold_percent', '85', 'number', 'Default CPU alert threshold percentage.'),
+  ('memory_threshold_percent', '85', 'number', 'Default memory alert threshold percentage.'),
+  ('traffic_threshold_bps', '1000000', 'number', 'Default traffic alert threshold in bits per second.'),
+  ('alert_cooldown_seconds', '300', 'number', 'Alert cooldown before retriggering the same rule.'),
+  ('device_metrics_retention_days', '7', 'number', 'Retention period for raw device metrics.'),
+  ('sms_provider', 'mock', 'string', 'SMS provider mode.'),
+  ('sms_api_url', 'http://sms-gateway-mock:8090/api/messages', 'string', 'SMS gateway API endpoint.'),
+  ('sms_recipients', '+639170000000,+639180000000', 'string', 'Fallback comma-separated SMS recipients.'),
+  ('sms_iprogsms_api_token', '', 'string', 'iProgSMS API token.'),
+  ('sms_iprogsms_provider', '0', 'number', 'iProgSMS provider route number: 0, 1, or 2.')
+ON DUPLICATE KEY UPDATE
+  setting_value = VALUES(setting_value),
+  value_type = VALUES(value_type),
+  description = VALUES(description);

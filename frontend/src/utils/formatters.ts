@@ -30,6 +30,14 @@ export function formatBandwidth(value: number | null | undefined) {
   return `${normalized.toFixed(0)} bps`
 }
 
+export function formatPercent(value: number | null | undefined) {
+  if (value === null || value === undefined) {
+    return 'Unavailable'
+  }
+
+  return `${Number(value).toFixed(1)}%`
+}
+
 export function formatUptime(seconds: number | null | undefined) {
   const totalSeconds = Number(seconds ?? 0)
   const days = Math.floor(totalSeconds / 86400)

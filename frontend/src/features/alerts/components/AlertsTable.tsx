@@ -63,6 +63,13 @@ export function AlertsTable({
           cell: (alert) => formatDateTime(alert.triggeredAt),
         },
         {
+          header: 'Acknowledged',
+          cell: (alert) =>
+            alert.acknowledgedAt
+              ? `${formatDateTime(alert.acknowledgedAt)}${alert.acknowledgedByName ? ` by ${alert.acknowledgedByName}` : ''}`
+              : 'Not acknowledged',
+        },
+        {
           header: 'Resolved',
           cell: (alert) => (alert.resolvedAt ? formatDateTime(alert.resolvedAt) : 'Pending'),
         },

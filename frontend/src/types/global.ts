@@ -85,7 +85,7 @@ export type DeviceStatus = 'online' | 'offline' | 'unknown'
 export type DeviceProfile = 'docker_snmp' | 'mikrotik' | 'generic_router'
 export type DeviceType = 'server' | 'router' | 'switch' | 'firewall' | 'wireless' | 'virtual' | 'other'
 export type AlertSeverity = 'info' | 'warning' | 'critical'
-export type AlertStatus = 'open' | 'resolved'
+export type AlertStatus = 'open' | 'acknowledged' | 'resolved'
 
 export interface Device {
   id: number
@@ -104,6 +104,8 @@ export interface Device {
   lastError: string | null
   systemName: string | null
   uptimeSeconds: number | null
+  cpuUsagePercent: number | null
+  memoryUsagePercent: number | null
   trafficInBps: number | null
   trafficOutBps: number | null
   recordedAt: string | null
@@ -122,6 +124,15 @@ export interface DevicePayload {
   isActive: boolean
 }
 
+export interface SnmpTestResult {
+  success: boolean
+  message: string
+  responseTimeMs: number
+  systemDescription?: string
+  systemName?: string
+  uptimeSeconds?: number
+}
+
 export interface Alert {
   id: number
   deviceId: number
@@ -132,6 +143,9 @@ export interface Alert {
   message: string
   status: AlertStatus
   triggeredAt: string
+  acknowledgedAt: string | null
+  acknowledgedByUserId: number | null
+  acknowledgedByName: string | null
   resolvedAt: string | null
 }
 
@@ -139,6 +153,8 @@ export interface AlertMetricSnapshot {
   status: 'online' | 'offline'
   systemName: string | null
   uptimeSeconds: number | null
+  cpuUsagePercent: number | null
+  memoryUsagePercent: number | null
   trafficInBps: number | null
   trafficOutBps: number | null
   errorMessage: string | null
@@ -203,12 +219,22 @@ export interface DashboardSummary {
     deviceName: string
     uptimeSeconds: number
   }>
+  cpuSeries: Array<{
+    timestamp: string
+    cpuUsagePercent: number
+  }>
+  memorySeries: Array<{
+    timestamp: string
+    memoryUsagePercent: number
+  }>
   deviceStatus: Array<{
     id: number
     name: string
     profile: string
     lastStatus: DeviceStatus
     lastPolledAt: string | null
+    cpuUsagePercent: number | null
+    memoryUsagePercent: number | null
     trafficInBps: number
     trafficOutBps: number
   }>
@@ -228,4 +254,99 @@ export interface DashboardSummary {
     status: string
     sentAt: string
   }>
+}
+
+export type ReportType = 'performance' | 'alerts' | 'uptime'
+
+export interface ReportRange {
+  dateFrom: string
+  dateTo: string
+  startDateTime: string
+  endDateTime: string
+}
+
+export interface PerformanceReportRow {
+  deviceId: number
+  deviceName: string
+  sampleCount: number
+  onlineSamples: number
+  avgCpuUsagePercent: number | null
+  avgMemoryUsagePercent: number | null
+  avgTrafficInBps: number | null
+  avgTrafficOutBps: number | null
+  maxTrafficInBps: number | null
+  maxTrafficOutBps: number | null
+  latestRecordedAt: string | null
+}
+
+export interface AlertHistoryReportRow {
+  id: number
+  deviceId: number
+  deviceName: string
+  ruleKey: string
+  severity: string
+  title: string
+  status: string
+  triggeredAt: string
+  acknowledgedAt: string | null
+  acknowledgedByName: string | null
+  resolvedAt: string | null
+}
+
+export interface UptimeReportRow {
+  deviceId: number
+  deviceName: string
+  sampleCount: number
+  onlineSamples: number
+  offlineSamples: number
+  uptimePercent: number | null
+  downtimePercent: number | null
+  lastStatus: DeviceStatus
+  lastPolledAt: string | null
+}
+
+export type ReportResult =
+  | {
+      type: 'performance'
+      range: ReportRange
+      rows: PerformanceReportRow[]
+    }
+  | {
+      type: 'alerts'
+      range: ReportRange
+      rows: AlertHistoryReportRow[]
+    }
+  | {
+      type: 'uptime'
+      range: ReportRange
+      rows: UptimeReportRow[]
+    }
+
+export interface AuditLog {
+  id: number
+  userId: number | null
+  username: string | null
+  category: string
+  action: string
+  entityType: string | null
+  entityId: string | null
+  description: string
+  metadata: Record<string, unknown> | null
+  ipAddress: string | null
+  userAgent: string | null
+  createdAt: string
+}
+
+export interface SystemConfig {
+  pollingIntervalSeconds: number
+  cpuThresholdPercent: number
+  memoryThresholdPercent: number
+  trafficThresholdBps: number
+  alertCooldownSeconds: number
+  deviceMetricsRetentionDays: number
+  smsProvider: 'mock' | 'iprogsms'
+  smsApiUrl: string
+  smsRecipients: string
+  smsIprogsmsApiToken: string
+  smsIprogsmsProvider: number
 }

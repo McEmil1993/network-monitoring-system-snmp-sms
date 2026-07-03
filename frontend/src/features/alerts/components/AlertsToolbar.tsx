@@ -7,6 +7,7 @@ import type { AlertSeverityFilter, AlertStatusFilter } from '@/features/alerts/t
 const statusOptions: Array<{ label: string; value: AlertStatusFilter }> = [
   { label: 'All', value: 'all' },
   { label: 'Open', value: 'open' },
+  { label: 'Acknowledged', value: 'acknowledged' },
   { label: 'Resolved', value: 'resolved' },
 ]
 

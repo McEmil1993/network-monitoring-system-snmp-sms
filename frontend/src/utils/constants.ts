@@ -7,6 +7,9 @@ export const ROUTES = {
   users: '/users',
   devices: '/devices',
   alerts: '/alerts',
+  auditLogs: '/audit-logs',
+  reports: '/reports',
+  systemConfig: '/system-config',
   smsLogs: '/sms-logs',
   login: '/login',
 }

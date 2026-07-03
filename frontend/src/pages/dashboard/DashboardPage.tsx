@@ -28,7 +28,7 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { getDashboardSummary } from '@/services/monitoringService'
 import { connectSocket, disconnectSocket, socketClient } from '@/services/socketClient'
 import type { DashboardSummary } from '@/types/global'
-import { formatBandwidth, formatDateTime, formatUptime } from '@/utils/formatters'
+import { formatBandwidth, formatDateTime, formatPercent, formatUptime } from '@/utils/formatters'
 
 const statCards = [
   {
@@ -112,6 +112,18 @@ export function DashboardPage() {
       disconnectSocket()
     }
   }, [])
+
+  const resourceSeries = summary
+    ? Array.from(new Set([...summary.cpuSeries, ...summary.memorySeries].map((point) => point.timestamp)))
+        .sort()
+        .map((timestamp) => ({
+          timestamp,
+          cpuUsagePercent:
+            summary.cpuSeries.find((point) => point.timestamp === timestamp)?.cpuUsagePercent ?? null,
+          memoryUsagePercent:
+            summary.memorySeries.find((point) => point.timestamp === timestamp)?.memoryUsagePercent ?? null,
+        }))
+    : []
 
   return (
     <div className="space-y-6">
@@ -231,13 +243,55 @@ export function DashboardPage() {
             </Box>
           </div>
 
+          <Box title="Resource Trend" description="Average CPU and memory usage across devices that report HOST-RESOURCES-MIB counters.">
+            <div className="h-[260px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={resourceSeries}>
+                  <CartesianGrid stroke="#d9e1ea" strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="timestamp"
+                    tickFormatter={(value: string) =>
+                      new Date(value).toLocaleTimeString('en-PH', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    }
+                    tick={{ fill: '#617181', fontSize: 12 }}
+                  />
+                  <YAxis domain={[0, 100]} tick={{ fill: '#617181', fontSize: 12 }} />
+                  <Tooltip
+                    formatter={(value) => formatPercent(Number(value ?? 0))}
+                    labelFormatter={(value) => formatDateTime(String(value))}
+                  />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="cpuUsagePercent"
+                    name="CPU"
+                    stroke="#c87922"
+                    strokeWidth={3}
+                    dot={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="memoryUsagePercent"
+                    name="Memory"
+                    stroke="#8a63d2"
+                    strokeWidth={3}
+                    dot={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Box>
+
           <div className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
             <Box title="Device Snapshot" description="Latest status and traffic reading for each registered endpoint.">
               <div className="space-y-3">
                 {summary.deviceStatus.map((device) => (
                   <article
                     key={device.id}
-                    className="grid gap-3 rounded-md border border-[color:var(--color-line)] bg-[#fbfcfd] p-4 lg:grid-cols-[1.5fr_0.7fr_0.8fr_0.8fr]"
+                    className="grid gap-3 rounded-md border border-[color:var(--color-line)] bg-[#fbfcfd] p-4 lg:grid-cols-[1.4fr_0.7fr_0.7fr_0.8fr_0.8fr_0.8fr]"
                   >
                     <div>
                       <p className="font-semibold text-[color:var(--color-text-strong)]">{device.name}</p>
@@ -248,6 +302,18 @@ export function DashboardPage() {
                       <div className="mt-2">
                         <StatusBadge status={device.lastStatus} />
                       </div>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">CPU</p>
+                      <p className="mt-2 text-sm font-medium text-[color:var(--color-text-strong)]">
+                        {formatPercent(device.cpuUsagePercent)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Memory</p>
+                      <p className="mt-2 text-sm font-medium text-[color:var(--color-text-strong)]">
+                        {formatPercent(device.memoryUsagePercent)}
+                      </p>
                     </div>
                     <div>
                       <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Inbound</p>

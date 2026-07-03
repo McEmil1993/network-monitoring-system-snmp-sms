@@ -34,8 +34,10 @@ CREATE TABLE `alerts` (
   `severity` enum('info','warning','critical') NOT NULL DEFAULT 'warning',
   `title` varchar(200) NOT NULL,
   `message` text NOT NULL,
-  `status` enum('open','resolved') NOT NULL DEFAULT 'open',
+  `status` enum('open','acknowledged','resolved') NOT NULL DEFAULT 'open',
   `triggered_at` datetime NOT NULL,
+  `acknowledged_at` datetime DEFAULT NULL,
+  `acknowledged_by_user_id` int(10) UNSIGNED DEFAULT NULL,
   `resolved_at` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -89,7 +91,9 @@ CREATE TABLE `alert_rules` (
 
 INSERT INTO `alert_rules` (`id`, `rule_key`, `name`, `severity`, `threshold_value`, `cooldown_seconds`, `is_enabled`, `description`, `created_at`, `updated_at`, `deleted_at`) VALUES
 (1, 'device_offline', 'Device Offline', 'critical', NULL, 300, 1, 'Triggers when a device does not respond to SNMP polling.', '2026-05-04 05:16:43', '2026-05-04 05:16:43', NULL),
-(2, 'high_traffic', 'High Traffic', 'warning', 1000000, 300, 1, 'Triggers when inbound or outbound traffic reaches 1,000,000 bps.', '2026-05-04 05:16:43', '2026-05-04 05:16:43', NULL);
+(2, 'high_traffic', 'High Traffic', 'warning', 1000000, 300, 1, 'Triggers when inbound or outbound traffic reaches 1,000,000 bps.', '2026-05-04 05:16:43', '2026-05-04 05:16:43', NULL),
+(3, 'high_cpu', 'High CPU Usage', 'warning', 85, 300, 1, 'Triggers when CPU usage reaches 85 percent.', '2026-05-04 05:16:43', '2026-05-04 05:16:43', NULL),
+(4, 'high_memory', 'High Memory Usage', 'warning', 85, 300, 1, 'Triggers when memory usage reaches 85 percent.', '2026-05-04 05:16:43', '2026-05-04 05:16:43', NULL);
 
 -- --------------------------------------------------------
 
@@ -141,6 +145,8 @@ CREATE TABLE `device_metrics` (
   `recorded_at` datetime NOT NULL,
   `system_name` varchar(150) DEFAULT NULL,
   `uptime_seconds` bigint(20) UNSIGNED DEFAULT NULL,
+  `cpu_usage_percent` double DEFAULT NULL,
+  `memory_usage_percent` double DEFAULT NULL,
   `traffic_in_bps` double DEFAULT NULL,
   `traffic_out_bps` double DEFAULT NULL,
   `status` enum('online','offline') NOT NULL,
@@ -654,7 +660,7 @@ ALTER TABLE `alerts`
 -- AUTO_INCREMENT for table `alert_rules`
 --
 ALTER TABLE `alert_rules`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT for table `devices`

@@ -15,9 +15,10 @@ import {
   createDevice,
   deleteDevice,
   getDevices,
+  testSnmpConnectivity,
   updateDevice,
 } from '@/services/monitoringService'
-import type { Device, DevicePayload } from '@/types/global'
+import type { Device, DevicePayload, SnmpTestResult } from '@/types/global'
 import { DEVICE_TYPE_OPTIONS, PROFILE_OPTIONS, USER_PAGE_SIZE } from '@/utils/constants'
 import { matchesSearch } from '@/utils/helpers'
 
@@ -69,6 +70,8 @@ export function DevicesPage() {
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [deviceToDelete, setDeviceToDelete] = useState<Device | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [testingSnmp, setTestingSnmp] = useState(false)
+  const [snmpTestResult, setSnmpTestResult] = useState<SnmpTestResult | null>(null)
 
   async function loadDevices() {
     try {
@@ -135,11 +138,13 @@ export function DevicesPage() {
   function openCreateModal() {
     setEditingDevice(null)
     setFormState(initialFormState)
+    setSnmpTestResult(null)
     setModalOpen(true)
   }
 
   function openEditModal(device: Device) {
     setEditingDevice(device)
+    setSnmpTestResult(null)
     setFormState({
       name: device.name,
       ipAddress: device.ipAddress,
@@ -153,6 +158,27 @@ export function DevicesPage() {
       isActive: device.isActive,
     })
     setModalOpen(true)
+  }
+
+  function updateFormState(updater: (current: DevicePayload) => DevicePayload) {
+    setFormState(updater)
+    setSnmpTestResult(null)
+  }
+
+  async function handleTestSnmp() {
+    try {
+      setTestingSnmp(true)
+      const response = await testSnmpConnectivity(formState)
+      setSnmpTestResult(response)
+    } catch (testError) {
+      setSnmpTestResult({
+        success: false,
+        message: getApiErrorMessage(testError),
+        responseTimeMs: 0,
+      })
+    } finally {
+      setTestingSnmp(false)
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -237,7 +263,7 @@ export function DevicesPage() {
       <Modal
         open={modalOpen}
         onClose={() => {
-          if (!submitting) {
+          if (!submitting && !testingSnmp) {
             setModalOpen(false)
           }
         }}
@@ -249,39 +275,39 @@ export function DevicesPage() {
             <Input
               label="Device Name"
               value={formState.name}
-              onChange={(event) => setFormState((current) => ({ ...current, name: event.target.value }))}
+              onChange={(event) => updateFormState((current) => ({ ...current, name: event.target.value }))}
               required
             />
             <Input
               label="IP / Host"
               value={formState.ipAddress}
-              onChange={(event) => setFormState((current) => ({ ...current, ipAddress: event.target.value }))}
+              onChange={(event) => updateFormState((current) => ({ ...current, ipAddress: event.target.value }))}
               required
             />
             <Input
               label="Port"
               type="number"
               value={formState.port}
-              onChange={(event) => setFormState((current) => ({ ...current, port: Number(event.target.value) }))}
+              onChange={(event) => updateFormState((current) => ({ ...current, port: Number(event.target.value) }))}
               required
             />
             <Input
               label="Community"
               value={formState.community}
-              onChange={(event) => setFormState((current) => ({ ...current, community: event.target.value }))}
+              onChange={(event) => updateFormState((current) => ({ ...current, community: event.target.value }))}
               required
             />
             <Input
               label="Vendor"
               value={formState.vendor}
-              onChange={(event) => setFormState((current) => ({ ...current, vendor: event.target.value }))}
+              onChange={(event) => updateFormState((current) => ({ ...current, vendor: event.target.value }))}
               placeholder="Generic, MikroTik, Cisco, Fortinet"
             />
             <Input
               label="Preferred Interface"
               value={formState.preferredInterface}
               onChange={(event) =>
-                setFormState((current) => ({ ...current, preferredInterface: event.target.value }))
+                updateFormState((current) => ({ ...current, preferredInterface: event.target.value }))
               }
               placeholder="eth0, ether1, Wi-Fi, ens160"
             />
@@ -294,7 +320,7 @@ export function DevicesPage() {
                 className="h-10 rounded-md border border-[color:var(--color-line)] bg-white px-3 text-sm"
                 value={formState.snmpVersion}
                 onChange={(event) =>
-                  setFormState((current) => ({ ...current, snmpVersion: event.target.value as '1' | '2c' }))
+                  updateFormState((current) => ({ ...current, snmpVersion: event.target.value as '1' | '2c' }))
                 }
               >
                 <option value="1">1</option>
@@ -308,7 +334,7 @@ export function DevicesPage() {
                 className="h-10 rounded-md border border-[color:var(--color-line)] bg-white px-3 text-sm"
                 value={formState.profile}
                 onChange={(event) =>
-                  setFormState((current) => ({
+                  updateFormState((current) => ({
                     ...current,
                     profile: event.target.value as DevicePayload['profile'],
                     ...getProfileDefaults(event.target.value as DevicePayload['profile']),
@@ -329,7 +355,7 @@ export function DevicesPage() {
                 className="h-10 rounded-md border border-[color:var(--color-line)] bg-white px-3 text-sm"
                 value={formState.deviceType}
                 onChange={(event) =>
-                  setFormState((current) => ({
+                  updateFormState((current) => ({
                     ...current,
                     deviceType: event.target.value as DevicePayload['deviceType'],
                   }))
@@ -349,7 +375,7 @@ export function DevicesPage() {
                 className="h-10 rounded-md border border-[color:var(--color-line)] bg-white px-3 text-sm"
                 value={formState.isActive ? 'true' : 'false'}
                 onChange={(event) =>
-                  setFormState((current) => ({ ...current, isActive: event.target.value === 'true' }))
+                  updateFormState((current) => ({ ...current, isActive: event.target.value === 'true' }))
                 }
               >
                 <option value="true">Active</option>
@@ -358,11 +384,46 @@ export function DevicesPage() {
             </label>
           </div>
 
+          {snmpTestResult ? (
+            <div
+              className={`rounded-md border p-3 text-sm ${
+                snmpTestResult.success
+                  ? 'border-[#9bd4b8] bg-[#f0fbf5] text-[#1f6f4a]'
+                  : 'border-[#d9a0a0] bg-[#fff5f5] text-[#8b3838]'
+              }`}
+            >
+              <div className="font-semibold">
+                {snmpTestResult.success ? 'SNMP test successful' : 'SNMP test failed'}
+              </div>
+              <div className="mt-1">
+                {snmpTestResult.message} Response time: {snmpTestResult.responseTimeMs}ms.
+              </div>
+              {snmpTestResult.systemName || snmpTestResult.systemDescription ? (
+                <div className="mt-2 text-xs opacity-90">
+                  {snmpTestResult.systemName ? <div>System name: {snmpTestResult.systemName}</div> : null}
+                  {snmpTestResult.systemDescription ? (
+                    <div className="line-clamp-2">Description: {snmpTestResult.systemDescription}</div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="flex justify-end gap-3 border-t border-[color:var(--color-line)] pt-4">
-            <Button variant="secondary" type="button" onClick={() => setModalOpen(false)} disabled={submitting}>
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={() => {
+                void handleTestSnmp()
+              }}
+              disabled={submitting || testingSnmp}
+            >
+              {testingSnmp ? 'Testing...' : 'Test SNMP'}
+            </Button>
+            <Button variant="secondary" type="button" onClick={() => setModalOpen(false)} disabled={submitting || testingSnmp}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || testingSnmp}>
               {submitting ? 'Saving...' : editingDevice ? 'Save changes' : 'Create device'}
             </Button>
           </div>

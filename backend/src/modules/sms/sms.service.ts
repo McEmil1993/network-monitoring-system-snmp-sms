@@ -1,9 +1,9 @@
 import axios from 'axios'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2'
 
-import { env } from '../../config/env'
 import { pool } from '../../database/pool'
 import type { AlertSeverity, SmsLogItem } from '../../types/domain'
+import { getSmsRecipientsFromConfig, getSystemConfig, type SystemConfig } from '../system-config/system-config.service'
 
 type RecipientRow = RowDataPacket & {
   phone_number: string
@@ -41,9 +41,9 @@ function mapSmsRow(row: SmsRow): SmsLogItem {
   }
 }
 
-async function getRecipients() {
+async function getRecipients(config: SystemConfig) {
   const [rows] = await pool.query<RecipientRow[]>('SELECT phone_number FROM users WHERE deleted_at IS NULL')
-  const merged = new Set<string>([...env.smsRecipients, ...rows.map((row) => row.phone_number)])
+  const merged = new Set<string>([...getSmsRecipientsFromConfig(config), ...rows.map((row) => row.phone_number)])
 
   return [...merged].filter(Boolean)
 }
@@ -51,12 +51,14 @@ async function getRecipients() {
 async function persistSmsLog({
   alertId,
   recipient,
+  provider,
   message,
   status,
   responseBody,
 }: {
   alertId: number
   recipient: string
+  provider: string
   message: string
   status: string
   responseBody: string | null
@@ -64,38 +66,30 @@ async function persistSmsLog({
   await pool.execute<ResultSetHeader>(
     `INSERT INTO sms_logs (alert_id, recipient, provider, message, status, response_body, sent_at)
      VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())`,
-    [alertId, recipient, env.smsProvider, message, status, responseBody],
+    [alertId, recipient, provider, message, status, responseBody],
   )
 }
 
-async function sendSingleSms(alertId: number, recipient: string, message: string) {
-  const headers =
-    env.smsProvider === 'android' && env.smsAndroidAuthToken
-      ? { Authorization: `Bearer ${env.smsAndroidAuthToken}` }
-      : undefined
+async function sendSingleSms(alertId: number, recipient: string, message: string, config: SystemConfig) {
+  if (config.smsProvider === 'iprogsms') {
+    await sendIprogsms(alertId, recipient, message, config)
+    return
+  }
 
-  const payload =
-    env.smsProvider === 'android'
-      ? {
-          to: recipient,
-          message,
-          device: env.smsAndroidDeviceId || undefined,
-          sim: env.smsAndroidSimSlot || undefined,
-        }
-      : {
-          phoneNumber: recipient,
-          message,
-        }
+  const payload = {
+    phoneNumber: recipient,
+    message,
+  }
 
   try {
-    const response = await axios.post(env.smsApiUrl, payload, {
-      headers,
+    const response = await axios.post(config.smsApiUrl, payload, {
       timeout: 10000,
     })
 
     await persistSmsLog({
       alertId,
       recipient,
+      provider: config.smsProvider,
       message,
       status: response.status >= 200 && response.status < 300 ? 'sent' : 'accepted',
       responseBody: JSON.stringify(response.data),
@@ -111,6 +105,60 @@ async function sendSingleSms(alertId: number, recipient: string, message: string
     await persistSmsLog({
       alertId,
       recipient,
+      provider: config.smsProvider,
+      message,
+      status: 'failed',
+      responseBody: messageText,
+    })
+  }
+}
+
+async function sendIprogsms(alertId: number, recipient: string, message: string, config: SystemConfig) {
+  if (!config.smsIprogsmsApiToken) {
+    await persistSmsLog({
+      alertId,
+      recipient,
+      provider: config.smsProvider,
+      message,
+      status: 'failed',
+      responseBody: 'Missing iProgSMS API token.',
+    })
+    return
+  }
+
+  const requestPayload = {
+    api_token: config.smsIprogsmsApiToken,
+    phone_number: recipient,
+    message,
+    sms_provider: config.smsIprogsmsProvider,
+  }
+
+  try {
+    const response = await axios.post(config.smsApiUrl, requestPayload, {
+      params: requestPayload,
+      timeout: 10000,
+    })
+
+    await persistSmsLog({
+      alertId,
+      recipient,
+      provider: config.smsProvider,
+      message,
+      status: response.status >= 200 && response.status < 300 ? 'sent' : 'accepted',
+      responseBody: JSON.stringify(response.data),
+    })
+  } catch (error) {
+    const messageText =
+      axios.isAxiosError(error) && error.response
+        ? JSON.stringify(error.response.data)
+        : error instanceof Error
+          ? error.message
+          : 'iProgSMS request failed'
+
+    await persistSmsLog({
+      alertId,
+      recipient,
+      provider: config.smsProvider,
       message,
       status: 'failed',
       responseBody: messageText,
@@ -119,14 +167,15 @@ async function sendSingleSms(alertId: number, recipient: string, message: string
 }
 
 export async function sendAlertSmsNotifications(payload: SmsAlertPayload) {
-  const recipients = await getRecipients()
+  const config = await getSystemConfig()
+  const recipients = await getRecipients(config)
   if (recipients.length === 0) {
     return
   }
 
   const smsMessage = `[${payload.severity.toUpperCase()}] ${payload.title} | Device: ${payload.deviceName} | ${payload.message}`
 
-  await Promise.all(recipients.map((recipient) => sendSingleSms(payload.alertId, recipient, smsMessage)))
+  await Promise.all(recipients.map((recipient) => sendSingleSms(payload.alertId, recipient, smsMessage, config)))
 }
 
 export async function listSmsLogs(limit = 50) {

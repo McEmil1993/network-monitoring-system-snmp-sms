@@ -4,6 +4,9 @@ import {
   ChartBarSquareIcon,
   CpuChipIcon,
   ChatBubbleLeftRightIcon,
+  DocumentChartBarIcon,
+  ClipboardDocumentListIcon,
+  Cog6ToothIcon,
   UsersIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
@@ -34,6 +37,21 @@ const navigationItems = [
     label: 'Alerts',
     icon: BellAlertIcon,
     to: ROUTES.alerts,
+  },
+  {
+    label: 'Reports',
+    icon: DocumentChartBarIcon,
+    to: ROUTES.reports,
+  },
+  {
+    label: 'Audit Trail',
+    icon: ClipboardDocumentListIcon,
+    to: ROUTES.auditLogs,
+  },
+  {
+    label: 'System Config',
+    icon: Cog6ToothIcon,
+    to: ROUTES.systemConfig,
   },
   {
     label: 'SMS Logs',

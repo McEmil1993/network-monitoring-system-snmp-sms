@@ -2,18 +2,24 @@ import { useSyncExternalStore } from 'react'
 
 import type { AuthUser } from '@/types/global'
 
-const AUTH_COOKIE_KEY = 'sir-felix-auth-user'
-const COOKIE_MAX_AGE = 60 * 60 * 8
+export const AUTH_SESSION_KEY = 'sir-felix-auth-session'
+
+type AuthSession = {
+  user: AuthUser
+  token: string
+}
 
 type AppState = {
   currentUser: AuthUser | null
+  authToken: string | null
   isHydrated: boolean
   sidebarOpen: boolean
   theme: 'light'
 }
 
 let state: AppState = {
-  currentUser: readPersistedUser(),
+  currentUser: readPersistedSession()?.user ?? null,
+  authToken: readPersistedSession()?.token ?? null,
   isHydrated: false,
   sidebarOpen: false,
   theme: 'light',
@@ -37,43 +43,44 @@ function setState(updater: Partial<AppState> | ((currentState: AppState) => AppS
   emitChange()
 }
 
-function persistUser(user: AuthUser | null) {
+function persistSession(session: AuthSession | null) {
   if (typeof window === 'undefined') {
     return
   }
 
-  if (!user) {
-    document.cookie = `${AUTH_COOKIE_KEY}=; Max-Age=0; Path=/; SameSite=Lax`
+  if (!session) {
+    window.localStorage.removeItem(AUTH_SESSION_KEY)
     return
   }
 
-  document.cookie = `${AUTH_COOKIE_KEY}=${encodeURIComponent(
-    JSON.stringify(user),
-  )}; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax`
+  window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session))
 }
 
-function readPersistedUser(): AuthUser | null {
+function readPersistedSession(): AuthSession | null {
   if (typeof window === 'undefined') {
     return null
   }
 
-  const rawValue = document.cookie
-    .split('; ')
-    .find((cookie) => cookie.startsWith(`${AUTH_COOKIE_KEY}=`))
-    ?.split('=')
-    .slice(1)
-    .join('=')
+  const rawValue = window.localStorage.getItem(AUTH_SESSION_KEY)
 
   if (!rawValue) {
     return null
   }
 
   try {
-    return JSON.parse(decodeURIComponent(rawValue)) as AuthUser
+    const session = JSON.parse(rawValue) as AuthSession
+    if (!session.user || !session.token) {
+      throw new Error('Invalid auth session')
+    }
+    return session
   } catch {
-    document.cookie = `${AUTH_COOKIE_KEY}=; Max-Age=0; Path=/; SameSite=Lax`
+    window.localStorage.removeItem(AUTH_SESSION_KEY)
     return null
   }
+}
+
+export function getAuthToken() {
+  return readPersistedSession()?.token ?? null
 }
 
 export const appStore = {
@@ -84,15 +91,16 @@ export const appStore = {
   },
   actions: {
     hydrate() {
-      setState({ currentUser: readPersistedUser(), isHydrated: true })
+      const session = readPersistedSession()
+      setState({ currentUser: session?.user ?? null, authToken: session?.token ?? null, isHydrated: true })
     },
-    signIn(user: AuthUser) {
-      persistUser(user)
-      setState({ currentUser: user, isHydrated: true })
+    signIn(user: AuthUser, token: string) {
+      persistSession({ user, token })
+      setState({ currentUser: user, authToken: token, isHydrated: true })
     },
     signOut() {
-      persistUser(null)
-      setState({ currentUser: null, isHydrated: true, sidebarOpen: false })
+      persistSession(null)
+      setState({ currentUser: null, authToken: null, isHydrated: true, sidebarOpen: false })
     },
     openSidebar() {
       setState({ sidebarOpen: true })

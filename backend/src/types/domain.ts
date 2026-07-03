@@ -5,7 +5,7 @@ export type DeviceStatus = 'online' | 'offline' | 'unknown'
 export type DeviceProfile = (typeof DEVICE_PROFILES)[number]
 export type DeviceType = (typeof DEVICE_TYPES)[number]
 export type AlertSeverity = 'info' | 'warning' | 'critical'
-export type AlertStatus = 'open' | 'resolved'
+export type AlertStatus = 'open' | 'acknowledged' | 'resolved'
 export type UserStatus = 'active' | 'inactive' | 'pending' | 'locked'
 export type MetricStatus = 'online' | 'offline'
 
@@ -17,6 +17,12 @@ export type AuthUser = {
   role: string
   phone: string
   avatarColor: string
+}
+
+export type AuthTokenPayload = {
+  sub: string
+  username: string
+  role: string
 }
 
 export type UserListItem = {
@@ -53,6 +59,8 @@ export type DeviceListItem = {
   lastError: string | null
   systemName: string | null
   uptimeSeconds: number | null
+  cpuUsagePercent: number | null
+  memoryUsagePercent: number | null
   trafficInBps: number | null
   trafficOutBps: number | null
   recordedAt: string | null
@@ -68,6 +76,9 @@ export type AlertListItem = {
   message: string
   status: AlertStatus
   triggeredAt: string
+  acknowledgedAt: string | null
+  acknowledgedByUserId: number | null
+  acknowledgedByName: string | null
   resolvedAt: string | null
 }
 
@@ -88,6 +99,8 @@ export type MetricQueueItem = {
   status: MetricStatus
   systemName: string | null
   uptimeSeconds: number | null
+  cpuUsagePercent: number | null
+  memoryUsagePercent: number | null
   trafficInBps: number | null
   trafficOutBps: number | null
   errorMessage: string | null

@@ -2,16 +2,24 @@ import type { AuthUser } from '@/types/global'
 import { apiClient } from '@/services/apiClient'
 
 type LoginResponse = {
-  id: number
-  username: string
-  firstName: string
-  lastName: string
-  role: string
-  phone: string
-  avatarColor: string
+  user: {
+    id: number
+    username: string
+    firstName: string
+    lastName: string
+    role: string
+    phone: string
+    avatarColor: string
+  }
+  token: string
 }
 
-function mapAuthUser(user: LoginResponse): AuthUser {
+export type LoginResult = {
+  user: AuthUser
+  token: string
+}
+
+function mapAuthUser(user: LoginResponse['user']): AuthUser {
   return {
     id: user.id,
     username: user.username,
@@ -23,11 +31,14 @@ function mapAuthUser(user: LoginResponse): AuthUser {
   }
 }
 
-export async function loginUser(username: string, password: string): Promise<AuthUser> {
+export async function loginUser(username: string, password: string): Promise<LoginResult> {
   const response = await apiClient.post<LoginResponse>('/auth/login', {
     username,
     password,
   })
 
-  return mapAuthUser(response.data)
+  return {
+    user: mapAuthUser(response.data.user),
+    token: response.data.token,
+  }
 }

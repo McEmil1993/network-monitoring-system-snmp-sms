@@ -15,12 +15,14 @@ const schema = z.object({
   DEVICE_METRICS_RETENTION_DAYS: z.coerce.number().int().positive().default(7),
   SOCKET_BROADCAST_INTERVAL_MS: z.coerce.number().int().positive().default(3000),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5180'),
-  SMS_PROVIDER: z.enum(['mock', 'android']).default('mock'),
+  JWT_SECRET: z.string().min(32).default('dev-only-change-this-jwt-secret-32-chars'),
+  JWT_EXPIRES_IN: z.string().min(1).default('8h'),
+  INTERNAL_API_TOKEN: z.string().min(32).default('dev-only-change-this-internal-token'),
+  SMS_PROVIDER: z.enum(['mock', 'iprogsms']).default('mock'),
   SMS_API_URL: z.string().url().default('http://127.0.0.1:8090/api/messages'),
   SMS_RECIPIENTS: z.string().default(''),
-  SMS_ANDROID_AUTH_TOKEN: z.string().optional(),
-  SMS_ANDROID_DEVICE_ID: z.string().optional(),
-  SMS_ANDROID_SIM_SLOT: z.string().optional(),
+  SMS_IPROGSMS_API_TOKEN: z.string().optional(),
+  SMS_IPROGSMS_PROVIDER: z.coerce.number().int().min(0).max(2).optional(),
 })
 
 const parsed = schema.parse(process.env)
@@ -37,12 +39,14 @@ export const env = {
   deviceMetricsRetentionDays: parsed.DEVICE_METRICS_RETENTION_DAYS,
   socketBroadcastIntervalMs: parsed.SOCKET_BROADCAST_INTERVAL_MS,
   corsOrigin: parsed.CORS_ORIGIN,
+  jwtSecret: parsed.JWT_SECRET,
+  jwtExpiresIn: parsed.JWT_EXPIRES_IN,
+  internalApiToken: parsed.INTERNAL_API_TOKEN,
   smsProvider: parsed.SMS_PROVIDER,
   smsApiUrl: parsed.SMS_API_URL,
   smsRecipients: parsed.SMS_RECIPIENTS.split(',')
     .map((entry) => entry.trim())
     .filter(Boolean),
-  smsAndroidAuthToken: parsed.SMS_ANDROID_AUTH_TOKEN ?? '',
-  smsAndroidDeviceId: parsed.SMS_ANDROID_DEVICE_ID ?? '',
-  smsAndroidSimSlot: parsed.SMS_ANDROID_SIM_SLOT ?? '',
+  smsIprogsmsApiToken: parsed.SMS_IPROGSMS_API_TOKEN ?? '',
+  smsIprogsmsProvider: parsed.SMS_IPROGSMS_PROVIDER ?? 0,
 }

@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs'
+import jwt, { type SignOptions } from 'jsonwebtoken'
 import type { RowDataPacket } from 'mysql2'
 import { z } from 'zod'
 
 import { pool } from '../../database/pool'
+import { env } from '../../config/env'
 import { HttpError } from '../../lib/http-error'
 import { validateInput } from '../../lib/validation'
 import type { AuthUser } from '../../types/domain'
@@ -24,7 +26,12 @@ type UserRow = RowDataPacket & {
   avatar_color: string
 }
 
-export async function login(payload: unknown): Promise<AuthUser> {
+export type LoginResult = {
+  user: AuthUser
+  token: string
+}
+
+export async function login(payload: unknown): Promise<LoginResult> {
   const input = validateInput(loginSchema, payload)
 
   const [rows] = await pool.query<UserRow[]>(
@@ -45,7 +52,7 @@ export async function login(payload: unknown): Promise<AuthUser> {
     throw new HttpError(401, 'Invalid username or password')
   }
 
-  return {
+  const authUser = {
     id: user.id,
     username: user.username,
     firstName: user.first_name,
@@ -53,5 +60,24 @@ export async function login(payload: unknown): Promise<AuthUser> {
     role: user.role,
     phone: user.phone_number,
     avatarColor: user.avatar_color,
+  }
+
+  const signOptions: SignOptions = {
+    subject: String(authUser.id),
+    expiresIn: env.jwtExpiresIn as SignOptions['expiresIn'],
+  }
+
+  const token = jwt.sign(
+    {
+      username: authUser.username,
+      role: authUser.role,
+    },
+    env.jwtSecret,
+    signOptions,
+  )
+
+  return {
+    user: authUser,
+    token,
   }
 }

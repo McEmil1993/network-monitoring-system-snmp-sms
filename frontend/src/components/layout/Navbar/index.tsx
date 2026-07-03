@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useToggle } from '@/hooks/useToggle'
+import { recordAuditEvent } from '@/services/monitoringService'
 import { appStore } from '@/store'
 
 export function Navbar() {
@@ -72,6 +73,13 @@ export function Navbar() {
                   type="button"
                   onClick={() => {
                     dropdown.close()
+                    void recordAuditEvent({
+                      category: 'auth',
+                      action: 'logout',
+                      entityType: 'user',
+                      entityId: currentUser.id,
+                      description: `${currentUser.username} signed out`,
+                    }).catch(() => undefined)
                     signOut()
                   }}
                   className="flex w-full items-center gap-2 px-4 py-2 text-sm font-medium text-[color:var(--color-text-strong)] hover:bg-[#f3f6f9]"

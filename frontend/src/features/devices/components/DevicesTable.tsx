@@ -4,7 +4,7 @@ import { DataTable } from '@/components/common/DataTable'
 import { StatusBadge } from '@/components/monitoring/StatusBadge'
 import { Button } from '@/components/ui/Button'
 import type { Device } from '@/types/global'
-import { formatBandwidth, formatDateTime, formatUptime } from '@/utils/formatters'
+import { formatBandwidth, formatDateTime, formatPercent, formatUptime } from '@/utils/formatters'
 
 type DevicesTableProps = {
   devices: Device[]
@@ -89,8 +89,18 @@ export function DevicesTable({
           ),
         },
         {
-          header: 'Uptime',
-          cell: (device) => formatUptime(device.uptimeSeconds),
+          header: 'Health',
+          cell: (device) => (
+            <div>
+              <p>CPU: {formatPercent(device.cpuUsagePercent)}</p>
+              <p className="text-xs text-[color:var(--color-muted)]">
+                Memory: {formatPercent(device.memoryUsagePercent)}
+              </p>
+              <p className="text-xs text-[color:var(--color-muted)]">
+                Uptime: {formatUptime(device.uptimeSeconds)}
+              </p>
+            </div>
+          ),
         },
         {
           header: 'Traffic',

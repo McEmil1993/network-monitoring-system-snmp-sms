@@ -42,8 +42,8 @@ export function LoginPage() {
     try {
       setIsSubmitting(true)
       setError('')
-      const user = await loginUser(username, password)
-      finalizeLogin(user)
+      const result = await loginUser(username, password)
+      finalizeLogin(result.user, result.token)
     } catch (loginError) {
       setError(getApiErrorMessage(loginError))
     } finally {
@@ -51,8 +51,8 @@ export function LoginPage() {
     }
   }
 
-  function finalizeLogin(user: AuthUser) {
-    appStore.actions.signIn(user)
+  function finalizeLogin(user: AuthUser, token: string) {
+    appStore.actions.signIn(user, token)
     startTransition(() => {
       navigate(redirectPath, { replace: true })
     })

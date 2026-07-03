@@ -11,7 +11,7 @@ type DeviceRow = RowDataPacket & {
 }
 
 type AlertRuleRow = RowDataPacket & {
-  rule_key: 'device_offline' | 'high_traffic'
+  rule_key: 'device_offline' | 'high_cpu' | 'high_memory' | 'high_traffic'
   severity: AlertSeverity
   threshold_value: number | null
   cooldown_seconds: number
@@ -38,7 +38,7 @@ async function resolveOpenAlerts(connection: PoolConnection, deviceId: number, r
   await connection.execute<ResultSetHeader>(
     `UPDATE alerts
      SET status = 'resolved', resolved_at = UTC_TIMESTAMP()
-     WHERE device_id = ? AND rule_key = ? AND status = 'open' AND deleted_at IS NULL`,
+     WHERE device_id = ? AND rule_key = ? AND status IN ('open', 'acknowledged') AND deleted_at IS NULL`,
     [deviceId, ruleKey],
   )
 }
@@ -113,13 +113,15 @@ async function processSingleMetric(
 
   await connection.execute<ResultSetHeader>(
     `INSERT INTO device_metrics
-     (device_id, recorded_at, system_name, uptime_seconds, traffic_in_bps, traffic_out_bps, status, error_message)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     (device_id, recorded_at, system_name, uptime_seconds, cpu_usage_percent, memory_usage_percent, traffic_in_bps, traffic_out_bps, status, error_message)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.deviceId,
       toMysqlDateTime(input.recordedAt),
       input.systemName,
       input.uptimeSeconds,
+      input.cpuUsagePercent,
+      input.memoryUsagePercent,
       input.trafficInBps,
       input.trafficOutBps,
       input.status,
@@ -137,10 +139,12 @@ async function processSingleMetric(
   const [ruleRows] = await connection.query<AlertRuleRow[]>(
     `SELECT rule_key, severity, threshold_value, cooldown_seconds
      FROM alert_rules
-     WHERE is_enabled = 1 AND deleted_at IS NULL AND rule_key IN ('device_offline', 'high_traffic')`,
+     WHERE is_enabled = 1 AND deleted_at IS NULL AND rule_key IN ('device_offline', 'high_cpu', 'high_memory', 'high_traffic')`,
   )
 
   const offlineRule = ruleRows.find((rule) => rule.rule_key === 'device_offline')
+  const cpuRule = ruleRows.find((rule) => rule.rule_key === 'high_cpu')
+  const memoryRule = ruleRows.find((rule) => rule.rule_key === 'high_memory')
   const trafficRule = ruleRows.find((rule) => rule.rule_key === 'high_traffic')
 
   if (offlineRule) {
@@ -158,6 +162,48 @@ async function processSingleMetric(
       }
     } else {
       await resolveOpenAlerts(connection, input.deviceId, offlineRule.rule_key)
+    }
+  }
+
+  if (cpuRule) {
+    const currentCpu = input.cpuUsagePercent ?? 0
+    const threshold = cpuRule.threshold_value ?? 0
+
+    if (input.status === 'online' && input.cpuUsagePercent !== null && currentCpu >= threshold) {
+      const alert = await maybeTriggerAlert(
+        connection,
+        device,
+        cpuRule,
+        `${device.name} CPU threshold exceeded`,
+        `CPU usage reached ${currentCpu.toFixed(2)}% and crossed the ${threshold.toFixed(2)}% threshold.`,
+        input.recordedAt,
+      )
+      if (alert) {
+        triggeredAlerts.push(alert)
+      }
+    } else if (input.status === 'online') {
+      await resolveOpenAlerts(connection, input.deviceId, cpuRule.rule_key)
+    }
+  }
+
+  if (memoryRule) {
+    const currentMemory = input.memoryUsagePercent ?? 0
+    const threshold = memoryRule.threshold_value ?? 0
+
+    if (input.status === 'online' && input.memoryUsagePercent !== null && currentMemory >= threshold) {
+      const alert = await maybeTriggerAlert(
+        connection,
+        device,
+        memoryRule,
+        `${device.name} memory threshold exceeded`,
+        `Memory usage reached ${currentMemory.toFixed(2)}% and crossed the ${threshold.toFixed(2)}% threshold.`,
+        input.recordedAt,
+      )
+      if (alert) {
+        triggeredAlerts.push(alert)
+      }
+    } else if (input.status === 'online') {
+      await resolveOpenAlerts(connection, input.deviceId, memoryRule.rule_key)
     }
   }
 

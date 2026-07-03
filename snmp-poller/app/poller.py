@@ -20,18 +20,21 @@ class PollingService:
         self.backend_client = BackendClient()
         self.snmp_client = SnmpClient()
         self.previous_counters: dict[int, dict[str, float]] = {}
+        self.poll_interval_seconds = settings.poll_interval_seconds
 
     def run_forever(self) -> None:
-        logging.info("SNMP poller started with %s second interval", settings.poll_interval_seconds)
+        logging.info("SNMP poller started with %s second interval", self.poll_interval_seconds)
 
         while True:
             started_at = time.time()
             self.run_once()
             elapsed = time.time() - started_at
-            sleep_seconds = max(settings.poll_interval_seconds - elapsed, 1)
+            sleep_seconds = max(self.poll_interval_seconds - elapsed, 1)
             time.sleep(sleep_seconds)
 
     def run_once(self) -> None:
+        self._refresh_system_config()
+
         try:
             devices = self.backend_client.get_devices()
         except Exception as exc:  # pragma: no cover - operational logging
@@ -40,6 +43,16 @@ class PollingService:
 
         for device in devices:
             self._poll_single_device(device)
+
+    def _refresh_system_config(self) -> None:
+        try:
+            config = self.backend_client.get_system_config()
+            next_interval = int(config.get("pollingIntervalSeconds", self.poll_interval_seconds))
+            if next_interval > 0 and next_interval != self.poll_interval_seconds:
+                logging.info("SNMP poll interval changed from %s to %s seconds", self.poll_interval_seconds, next_interval)
+                self.poll_interval_seconds = next_interval
+        except Exception as exc:  # pragma: no cover - operational logging
+            logging.warning("Failed to fetch system config; using %s second interval: %s", self.poll_interval_seconds, exc)
 
     def _poll_single_device(self, device: dict) -> None:
         device_id = int(device["id"])
@@ -61,6 +74,8 @@ class PollingService:
                 "status": "online",
                 "systemName": result.system_name,
                 "uptimeSeconds": result.uptime_seconds,
+                "cpuUsagePercent": result.cpu_usage_percent,
+                "memoryUsagePercent": result.memory_usage_percent,
                 "trafficInBps": inbound_bps,
                 "trafficOutBps": outbound_bps,
                 "errorMessage": None,
@@ -80,6 +95,8 @@ class PollingService:
                 "status": "offline",
                 "systemName": None,
                 "uptimeSeconds": None,
+                "cpuUsagePercent": None,
+                "memoryUsagePercent": None,
                 "trafficInBps": None,
                 "trafficOutBps": None,
                 "errorMessage": str(exc),

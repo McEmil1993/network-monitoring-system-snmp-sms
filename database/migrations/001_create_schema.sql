@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS device_metrics (
   recorded_at DATETIME NOT NULL,
   system_name VARCHAR(150) NULL,
   uptime_seconds BIGINT UNSIGNED NULL,
+  cpu_usage_percent DOUBLE NULL,
+  memory_usage_percent DOUBLE NULL,
   traffic_in_bps DOUBLE NULL,
   traffic_out_bps DOUBLE NULL,
   status ENUM('online', 'offline') NOT NULL,
@@ -78,13 +80,16 @@ CREATE TABLE IF NOT EXISTS alerts (
   severity ENUM('info', 'warning', 'critical') NOT NULL DEFAULT 'warning',
   title VARCHAR(200) NOT NULL,
   message TEXT NOT NULL,
-  status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
+  status ENUM('open', 'acknowledged', 'resolved') NOT NULL DEFAULT 'open',
   triggered_at DATETIME NOT NULL,
+  acknowledged_at DATETIME NULL,
+  acknowledged_by_user_id INT UNSIGNED NULL,
   resolved_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
   CONSTRAINT fk_alerts_device FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE,
+  CONSTRAINT fk_alerts_acknowledged_by FOREIGN KEY (acknowledged_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_alerts_rule FOREIGN KEY (rule_key) REFERENCES alert_rules(rule_key),
   INDEX idx_alerts_device_status (device_id, status),
   INDEX idx_alerts_rule_status (rule_key, status)
@@ -104,4 +109,36 @@ CREATE TABLE IF NOT EXISTS sms_logs (
   CONSTRAINT fk_sms_alert FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE SET NULL,
   INDEX idx_sms_alert (alert_id),
   INDEX idx_sms_sent_at (sent_at)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  username VARCHAR(100) NULL,
+  category VARCHAR(50) NOT NULL,
+  action VARCHAR(100) NOT NULL,
+  entity_type VARCHAR(100) NULL,
+  entity_id VARCHAR(100) NULL,
+  description TEXT NOT NULL,
+  metadata_json JSON NULL,
+  ip_address VARCHAR(100) NULL,
+  user_agent TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_at DATETIME NULL,
+  CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_audit_created_at (created_at),
+  INDEX idx_audit_user_created (user_id, created_at),
+  INDEX idx_audit_category_action (category, action)
+);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+  setting_key VARCHAR(100) PRIMARY KEY,
+  setting_value TEXT NOT NULL,
+  value_type ENUM('string', 'number', 'boolean') NOT NULL DEFAULT 'string',
+  description TEXT NULL,
+  updated_by_user_id INT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME NULL,
+  CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 );

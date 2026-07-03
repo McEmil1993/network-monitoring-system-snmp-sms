@@ -1,6 +1,7 @@
 import type { RowDataPacket } from 'mysql2'
 
 import { pool } from './pool'
+import { env } from '../config/env'
 
 type CountRow = RowDataPacket & {
   total: number
@@ -170,11 +171,90 @@ export async function ensureSchema() {
     `ALTER TABLE devices ADD COLUMN IF NOT EXISTS device_type VARCHAR(50) NOT NULL DEFAULT 'router' AFTER profile`,
     `ALTER TABLE devices ADD COLUMN IF NOT EXISTS vendor VARCHAR(100) NULL AFTER device_type`,
     `ALTER TABLE devices ADD COLUMN IF NOT EXISTS preferred_interface VARCHAR(150) NULL AFTER vendor`,
+    `ALTER TABLE device_metrics ADD COLUMN IF NOT EXISTS cpu_usage_percent DOUBLE NULL AFTER uptime_seconds`,
+    `ALTER TABLE device_metrics ADD COLUMN IF NOT EXISTS memory_usage_percent DOUBLE NULL AFTER cpu_usage_percent`,
   ]
 
   for (const statement of deviceAlterStatements) {
     await pool.query(statement)
   }
+
+  const alertAlterStatements = [
+    `ALTER TABLE alerts MODIFY COLUMN status ENUM('open', 'acknowledged', 'resolved') NOT NULL DEFAULT 'open'`,
+    `ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acknowledged_at DATETIME NULL AFTER triggered_at`,
+    `ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acknowledged_by_user_id INT UNSIGNED NULL AFTER acknowledged_at`,
+  ]
+
+  for (const statement of alertAlterStatements) {
+    await pool.query(statement)
+  }
+
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS audit_logs (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      user_id INT UNSIGNED NULL,
+      username VARCHAR(100) NULL,
+      category VARCHAR(50) NOT NULL,
+      action VARCHAR(100) NOT NULL,
+      entity_type VARCHAR(100) NULL,
+      entity_id VARCHAR(100) NULL,
+      description TEXT NOT NULL,
+      metadata_json JSON NULL,
+      ip_address VARCHAR(100) NULL,
+      user_agent TEXT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      deleted_at DATETIME NULL,
+      CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+      INDEX idx_audit_created_at (created_at),
+      INDEX idx_audit_user_created (user_id, created_at),
+      INDEX idx_audit_category_action (category, action)
+    )`,
+  )
+
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS system_settings (
+      setting_key VARCHAR(100) PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      value_type ENUM('string', 'number', 'boolean') NOT NULL DEFAULT 'string',
+      description TEXT NULL,
+      updated_by_user_id INT UNSIGNED NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      deleted_at DATETIME NULL,
+      CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+    )`,
+  )
+
+  const defaultSettings = [
+    ['polling_interval_seconds', '5', 'number', 'SNMP poller interval in seconds.'],
+    ['cpu_threshold_percent', '85', 'number', 'Default CPU alert threshold percentage.'],
+    ['memory_threshold_percent', '85', 'number', 'Default memory alert threshold percentage.'],
+    ['traffic_threshold_bps', '1000000', 'number', 'Default traffic alert threshold in bits per second.'],
+    ['alert_cooldown_seconds', '300', 'number', 'Alert cooldown before retriggering the same rule.'],
+    ['device_metrics_retention_days', String(env.deviceMetricsRetentionDays), 'number', 'Retention period for raw device metrics.'],
+    ['sms_provider', env.smsProvider, 'string', 'SMS provider mode.'],
+    ['sms_api_url', env.smsApiUrl, 'string', 'SMS gateway API endpoint.'],
+    ['sms_recipients', env.smsRecipients.join(','), 'string', 'Fallback comma-separated SMS recipients.'],
+    ['sms_iprogsms_api_token', env.smsIprogsmsApiToken, 'string', 'iProgSMS API token.'],
+    ['sms_iprogsms_provider', String(env.smsIprogsmsProvider), 'number', 'iProgSMS provider route number: 0, 1, or 2.'],
+  ]
+
+  for (const setting of defaultSettings) {
+    await pool.execute(
+      `INSERT INTO system_settings (setting_key, setting_value, value_type, description)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         value_type = VALUES(value_type),
+         description = VALUES(description)`,
+      setting,
+    )
+  }
+
+  await createIndexIfMissing(
+    'alerts',
+    'idx_alerts_acknowledged_by',
+    'CREATE INDEX idx_alerts_acknowledged_by ON alerts (acknowledged_by_user_id)',
+  )
 
   await pool.query(
     `UPDATE devices
@@ -277,6 +357,30 @@ export async function ensureSchema() {
     'device_metrics',
     'idx_device_metrics_recorded_at',
     'CREATE INDEX idx_device_metrics_recorded_at ON device_metrics (recorded_at, deleted_at)',
+  )
+
+  await pool.execute(
+    `INSERT INTO alert_rules (rule_key, name, severity, threshold_value, cooldown_seconds, is_enabled, description)
+     VALUES ('high_cpu', 'High CPU Usage', 'warning', 85, 300, 1, 'Triggers when CPU usage reaches 85 percent.')
+     ON DUPLICATE KEY UPDATE
+       name = VALUES(name),
+       severity = VALUES(severity),
+       threshold_value = VALUES(threshold_value),
+       cooldown_seconds = VALUES(cooldown_seconds),
+       is_enabled = VALUES(is_enabled),
+       description = VALUES(description)`,
+  )
+
+  await pool.execute(
+    `INSERT INTO alert_rules (rule_key, name, severity, threshold_value, cooldown_seconds, is_enabled, description)
+     VALUES ('high_memory', 'High Memory Usage', 'warning', 85, 300, 1, 'Triggers when memory usage reaches 85 percent.')
+     ON DUPLICATE KEY UPDATE
+       name = VALUES(name),
+       severity = VALUES(severity),
+       threshold_value = VALUES(threshold_value),
+       cooldown_seconds = VALUES(cooldown_seconds),
+       is_enabled = VALUES(is_enabled),
+       description = VALUES(description)`,
   )
 
   const [[countRow]] = await pool.query<CountRow[]>(

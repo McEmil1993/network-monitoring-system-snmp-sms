@@ -12,10 +12,10 @@ import type { AlertSeverityFilter, AlertStatusFilter } from '@/features/alerts/t
 import { usePagination } from '@/hooks/usePagination'
 import { useModal } from '@/hooks/useModal'
 import { getApiErrorMessage } from '@/services/apiClient'
-import { getAlertDetails, getAlerts, resolveAlert } from '@/services/monitoringService'
+import { acknowledgeAlert, getAlertDetails, getAlerts, resolveAlert } from '@/services/monitoringService'
 import type { Alert, AlertDetail } from '@/types/global'
 import { USER_PAGE_SIZE } from '@/utils/constants'
-import { formatBandwidth, formatDateTime, formatUptime } from '@/utils/formatters'
+import { formatBandwidth, formatDateTime, formatPercent, formatUptime } from '@/utils/formatters'
 import { matchesSearch } from '@/utils/helpers'
 
 const likelihoodToneMap = {
@@ -37,6 +37,7 @@ export function AlertsPage() {
   const [alertDetail, setAlertDetail] = useState<AlertDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const [acknowledgingId, setAcknowledgingId] = useState<number | null>(null)
   const [resolvingId, setResolvingId] = useState<number | null>(null)
   const detailModal = useModal()
 
@@ -108,6 +109,25 @@ export function AlertsPage() {
     }
   }
 
+  async function handleAcknowledge(alertId: number) {
+    try {
+      setAcknowledgingId(alertId)
+      await acknowledgeAlert(alertId)
+      if (alertDetail?.alert.id === alertId) {
+        const response = await getAlertDetails(alertId)
+        setAlertDetail(response)
+      }
+      await loadAlerts()
+      setError('')
+      setDetailError('')
+    } catch (acknowledgeError) {
+      setDetailError(getApiErrorMessage(acknowledgeError))
+      setError(getApiErrorMessage(acknowledgeError))
+    } finally {
+      setAcknowledgingId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <Box
@@ -153,7 +173,7 @@ export function AlertsPage() {
       <Modal
         open={detailModal.value}
         onClose={() => {
-          if (!detailLoading && resolvingId === null) {
+          if (!detailLoading && resolvingId === null && acknowledgingId === null) {
             detailModal.close()
           }
         }}
@@ -161,16 +181,31 @@ export function AlertsPage() {
         description="Review the latest alert evidence and device context before marking the incident as resolved."
         footer={
           <>
-            <Button variant="secondary" onClick={detailModal.close} disabled={detailLoading || resolvingId !== null}>
+            <Button
+              variant="secondary"
+              onClick={detailModal.close}
+              disabled={detailLoading || resolvingId !== null || acknowledgingId !== null}
+            >
               Close
             </Button>
             {alertDetail?.alert.status === 'open' ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void handleAcknowledge(alertDetail.alert.id)
+                }}
+                disabled={detailLoading || acknowledgingId === alertDetail.alert.id || resolvingId !== null}
+              >
+                {acknowledgingId === alertDetail.alert.id ? 'Acknowledging...' : 'Acknowledge'}
+              </Button>
+            ) : null}
+            {alertDetail?.alert.status === 'open' || alertDetail?.alert.status === 'acknowledged' ? (
               <Button
                 variant="danger"
                 onClick={() => {
                   void handleResolve(alertDetail.alert.id)
                 }}
-                disabled={detailLoading || resolvingId === alertDetail.alert.id}
+                disabled={detailLoading || resolvingId === alertDetail.alert.id || acknowledgingId !== null}
               >
                 {resolvingId === alertDetail.alert.id ? 'Resolving...' : 'Mark solved'}
               </Button>
@@ -214,6 +249,14 @@ export function AlertsPage() {
                   <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Triggered</p>
                   <p className="mt-1 text-sm text-[color:var(--color-text-strong)]">
                     {formatDateTime(alertDetail.alert.triggeredAt)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Acknowledged</p>
+                  <p className="mt-1 text-sm text-[color:var(--color-text-strong)]">
+                    {alertDetail.alert.acknowledgedAt
+                      ? `${formatDateTime(alertDetail.alert.acknowledgedAt)}${alertDetail.alert.acknowledgedByName ? ` by ${alertDetail.alert.acknowledgedByName}` : ''}`
+                      : 'Not acknowledged'}
                   </p>
                 </div>
                 <div>
@@ -281,6 +324,18 @@ export function AlertsPage() {
                       </p>
                     </div>
                     <div>
+                      <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">CPU</p>
+                      <p className="mt-1 text-sm text-[color:var(--color-text-strong)]">
+                        {formatPercent(alertDetail.latestMetric.cpuUsagePercent)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Memory</p>
+                      <p className="mt-1 text-sm text-[color:var(--color-text-strong)]">
+                        {formatPercent(alertDetail.latestMetric.memoryUsagePercent)}
+                      </p>
+                    </div>
+                    <div>
                       <p className="text-xs uppercase tracking-[0.12em] text-[color:var(--color-muted)]">Uptime</p>
                       <p className="mt-1 text-sm text-[color:var(--color-text-strong)]">
                         {formatUptime(alertDetail.latestMetric.uptimeSeconds)}
@@ -325,6 +380,8 @@ export function AlertsPage() {
                       <th className="pb-2 pr-4">Status</th>
                       <th className="pb-2 pr-4">Inbound</th>
                       <th className="pb-2 pr-4">Outbound</th>
+                      <th className="pb-2 pr-4">CPU</th>
+                      <th className="pb-2 pr-4">Memory</th>
                       <th className="pb-2 pr-4">Uptime</th>
                     </tr>
                   </thead>
@@ -340,6 +397,12 @@ export function AlertsPage() {
                         </td>
                         <td className="py-2 pr-4 text-[color:var(--color-text-strong)]">
                           {formatBandwidth(metric.trafficOutBps)}
+                        </td>
+                        <td className="py-2 pr-4 text-[color:var(--color-text-strong)]">
+                          {formatPercent(metric.cpuUsagePercent)}
+                        </td>
+                        <td className="py-2 pr-4 text-[color:var(--color-text-strong)]">
+                          {formatPercent(metric.memoryUsagePercent)}
                         </td>
                         <td className="py-2 pr-4 text-[color:var(--color-text-strong)]">
                           {formatUptime(metric.uptimeSeconds)}
